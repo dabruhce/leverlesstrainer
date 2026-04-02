@@ -1,0 +1,37 @@
+{
+  "name": "fgctrainer",
+  "version": "1.0.0",
+  "description": "Leverless Controller Trainer - Fighting game motion input training",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "dev:electron": "vite build && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "keywords": [
+    "fighting-games",
+    "rhythm",
+    "trainer"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "electron": "^41.1.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "yaml": "^2.8.3"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron-builder": "^26.8.1",
+    "typescript": "^6.0.2",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  }
+}
