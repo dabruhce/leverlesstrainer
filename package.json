@@ -1,5 +1,5 @@
 {
-  "name": "fgctrainer",
+  "name": "leverlesstrainer",
   "version": "1.0.0",
   "description": "Leverless Controller Trainer - Fighting game motion input training",
   "main": "electron/main.js",
