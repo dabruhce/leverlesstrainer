@@ -94,32 +94,54 @@ export const ChartEditor: React.FC<ChartEditorProps> = ({ chart: initialChart, o
     updateField('audioFile', `audio/${file.name}`);
   }, []);
 
-  const handlePlayAudio = useCallback(async () => {
-    const url = audioBlobUrlRef.current ?? (chartData.audioFile !== 'audio/silence.mp3' ? `./assets/${chartData.audioFile}` : null);
-    if (!url) return;
-
-    // Stop if already playing
+  const stopAudioPreview = useCallback(() => {
     if (audioEngineRef.current?.source) {
       try { audioEngineRef.current.source.stop(); } catch {}
       audioEngineRef.current.source = null;
-      setAudioPlaying(false);
+    }
+    setAudioPlaying(false);
+  }, []);
+
+  const handlePlayAudio = useCallback(async () => {
+    // Stop if already playing
+    if (audioEngineRef.current?.source) {
+      stopAudioPreview();
       return;
     }
+
+    // Try blob URL first (user just picked a file), then fall back to assets path
+    const url = audioBlobUrlRef.current
+      ?? (chartData.audioFile && chartData.audioFile !== 'audio/silence.mp3'
+        ? `./assets/${chartData.audioFile}`
+        : null);
+    if (!url) return;
 
     try {
       const ctx = audioEngineRef.current?.ctx ?? new AudioContext();
       const resp = await fetch(url);
+      if (!resp.ok) return;
       const buf = await resp.arrayBuffer();
       const audioBuf = await ctx.decodeAudioData(buf);
       const source = ctx.createBufferSource();
       source.buffer = audioBuf;
       source.connect(ctx.destination);
-      source.onended = () => { setAudioPlaying(false); audioEngineRef.current!.source = null; };
+      source.onended = () => { setAudioPlaying(false); if (audioEngineRef.current) audioEngineRef.current.source = null; };
       source.start();
       audioEngineRef.current = { ctx, source };
       setAudioPlaying(true);
     } catch { /* audio failed */ }
-  }, [chartData.audioFile]);
+  }, [chartData.audioFile, stopAudioPreview]);
+
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      if (audioEngineRef.current?.source) {
+        try { audioEngineRef.current.source.stop(); } catch {}
+      }
+      audioEngineRef.current?.ctx.close();
+      if (audioBlobUrlRef.current) URL.revokeObjectURL(audioBlobUrlRef.current);
+    };
+  }, []);
 
   // Record mode
   const startRecording = useCallback(() => {
