@@ -147,6 +147,9 @@ export interface SessionRun {
 
 export type InputDevice = 'keyboard' | 'leverless' | 'controller';
 
+// Gamepad button index → input mapping
+export type GamepadButtonMap = Record<number, ButtonId | DirectionId>;
+
 // ── App state ──
 
 export type AppScreen = 'chart-select' | 'playing' | 'results' | 'settings' | 'chart-editor' | 'stats' | 'chart-recorder';

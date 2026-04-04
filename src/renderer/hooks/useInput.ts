@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback, useMemo } from 'react';
-import { InputState, InputEvent, InputDevice, createEmptyInputState, ButtonId, DirectionId } from '@shared/types';
+import { InputState, InputEvent, InputDevice, GamepadButtonMap, createEmptyInputState, ButtonId, DirectionId } from '@shared/types';
 
 export type KeyMap = Record<string, ButtonId | DirectionId>;
 
@@ -11,13 +11,28 @@ function applyMapping(key: string, keyMap: KeyMap, state: InputState, pressed: b
   return next;
 }
 
+const DEFAULT_GAMEPAD_MAP: GamepadButtonMap = {
+  // D-pad
+  12: 'up',
+  13: 'down',
+  14: 'left',
+  15: 'right',
+  // Face buttons
+  0: 'lp',
+  1: 'mp',
+  2: 'hp',
+  3: 'lk',
+  4: 'mk',
+  5: 'hk',
+};
+
 export interface InputSystemHandle {
   getBuffer: () => InputEvent[];
   getState: () => InputState;
   clearBuffer: () => void;
 }
 
-export function useInput(keyMap: KeyMap, device: InputDevice): InputSystemHandle {
+export function useInput(keyMap: KeyMap, device: InputDevice, gamepadMap?: GamepadButtonMap): InputSystemHandle {
   const stateRef = useRef<InputState>(createEmptyInputState());
   const bufferRef = useRef<InputEvent[]>([]);
 
@@ -54,36 +69,32 @@ export function useInput(keyMap: KeyMap, device: InputDevice): InputSystemHandle
   useEffect(() => {
     if (device !== 'controller') return;
 
+    const btnMap = gamepadMap ?? DEFAULT_GAMEPAD_MAP;
     let rafId: number;
+
     const poll = () => {
       const gamepads = navigator.getGamepads?.() ?? [];
       for (const gp of gamepads) {
         if (!gp) continue;
-        const next = { ...stateRef.current };
+        const next = createEmptyInputState();
 
-        // D-pad: buttons 12=up, 13=down, 14=left, 15=right
-        next.up = gp.buttons[12]?.pressed ?? false;
-        next.down = gp.buttons[13]?.pressed ?? false;
-        next.left = gp.buttons[14]?.pressed ?? false;
-        next.right = gp.buttons[15]?.pressed ?? false;
+        // Apply button map
+        for (const [btnIdxStr, inputId] of Object.entries(btnMap)) {
+          const btnIdx = parseInt(btnIdxStr);
+          if (gp.buttons[btnIdx]?.pressed) {
+            (next as unknown as Record<string, boolean>)[inputId] = true;
+          }
+        }
 
-        // Analog stick fallback
+        // Analog stick fallback for directions (if not mapped via buttons)
         if (Math.abs(gp.axes[0]) > 0.5) {
-          next.left = gp.axes[0] < -0.5;
-          next.right = gp.axes[0] > 0.5;
+          if (gp.axes[0] < -0.5 && !next.left) next.left = true;
+          if (gp.axes[0] > 0.5 && !next.right) next.right = true;
         }
         if (Math.abs(gp.axes[1]) > 0.5) {
-          next.up = gp.axes[1] < -0.5;
-          next.down = gp.axes[1] > 0.5;
+          if (gp.axes[1] < -0.5 && !next.up) next.up = true;
+          if (gp.axes[1] > 0.5 && !next.down) next.down = true;
         }
-
-        // Face buttons: 0-5 mapped to lp, mp, hp, lk, mk, hk
-        next.lp = gp.buttons[0]?.pressed ?? false;
-        next.mp = gp.buttons[1]?.pressed ?? false;
-        next.hp = gp.buttons[2]?.pressed ?? false;
-        next.lk = gp.buttons[3]?.pressed ?? false;
-        next.mk = gp.buttons[4]?.pressed ?? false;
-        next.hk = gp.buttons[5]?.pressed ?? false;
 
         const changed = (Object.keys(next) as (keyof InputState)[]).some(
           k => next[k] !== stateRef.current[k]
@@ -98,7 +109,7 @@ export function useInput(keyMap: KeyMap, device: InputDevice): InputSystemHandle
     };
     rafId = requestAnimationFrame(poll);
     return () => cancelAnimationFrame(rafId);
-  }, [device]);
+  }, [device, gamepadMap]);
 
   const getBuffer = useCallback(() => bufferRef.current, []);
   const getState = useCallback(() => stateRef.current, []);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { AppScreen, BeatMap, ScoreState, GameId, ButtonId, DirectionId, InputDevice } from '@shared/types';
+import { AppScreen, BeatMap, ScoreState, GameId, ButtonId, DirectionId, InputDevice, GamepadButtonMap } from '@shared/types';
 import { registerAllGames } from '@shared/registry/registerGames';
 import { GameRegistry } from '@shared/registry/GameRegistry';
 import { validateBeatMap } from '@shared/BeatMapLoader';
@@ -116,6 +116,7 @@ const App: React.FC = () => {
   const [keyMaps, setKeyMaps] = useState<AllKeyMaps>(() => loadPersisted('fgctrainer-keymaps') ?? getDefaultKeyMaps());
   const [leverlessMaps, setLeverlessMaps] = useState<AllKeyMaps>(() => loadPersisted('fgctrainer-leverlessmaps') ?? getDefaultLeverlessMaps());
   const [inputDevice, setInputDevice] = useState<InputDevice>(() => loadPersistedDevice() ?? 'keyboard');
+  const [gamepadMap, setGamepadMap] = useState<GamepadButtonMap>(() => loadPersisted('fgctrainer-gamepadmap') ?? {});
   const [debugMode, setDebugMode] = useState(false);
 
   // Toggle debug mode with F3
@@ -213,7 +214,7 @@ const App: React.FC = () => {
   }, []);
 
   const handleSaveSettings = useCallback((
-    kbMaps: AllKeyMaps, lvMaps: AllKeyMaps, device: InputDevice,
+    kbMaps: AllKeyMaps, lvMaps: AllKeyMaps, device: InputDevice, gpMap: GamepadButtonMap,
   ) => {
     setKeyMaps(kbMaps);
     persist('fgctrainer-keymaps', kbMaps);
@@ -222,6 +223,8 @@ const App: React.FC = () => {
     setInputDevice(device);
     persist('fgctrainer-device', JSON.stringify(device).replace(/"/g, ''));
     localStorage.setItem('fgctrainer-device', device);
+    setGamepadMap(gpMap);
+    persist('fgctrainer-gamepadmap', gpMap);
   }, []);
 
   const activeKeyMap: KeyMap = (() => {
@@ -258,6 +261,7 @@ const App: React.FC = () => {
           audioUrl={resolveAudioUrl(activeChart.audioFile)}
           keyMap={activeKeyMap}
           inputDevice={inputDevice}
+          gamepadMap={Object.keys(gamepadMap).length > 0 ? gamepadMap : undefined}
           onFinish={handleFinish}
           onBack={handleMenu}
           debugMode={debugMode}
@@ -285,6 +289,7 @@ const App: React.FC = () => {
           keyMaps={keyMaps}
           leverlessMaps={leverlessMaps}
           inputDevice={inputDevice}
+          gamepadMap={gamepadMap}
           onSave={handleSaveSettings}
           onBack={() => setScreen('chart-select')}
         />

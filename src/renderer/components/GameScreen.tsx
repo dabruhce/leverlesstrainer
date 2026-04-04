@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { BeatMap, ScoreState, HitGrade, InputDevice, InputState, createInitialScoreState, GRADE_WINDOWS, JF_GRADE_WINDOWS } from '@shared/types';
+import { BeatMap, ScoreState, HitGrade, InputDevice, InputState, GamepadButtonMap, createInitialScoreState, GRADE_WINDOWS, JF_GRADE_WINDOWS } from '@shared/types';
 import { GameRegistry } from '@shared/registry/GameRegistry';
 import { AudioEngine } from '../context/AudioEngine';
 import { useInput, KeyMap } from '../hooks/useInput';
@@ -18,6 +18,7 @@ interface GameScreenProps {
   audioUrl: string | null;
   keyMap: KeyMap;
   inputDevice: InputDevice;
+  gamepadMap?: GamepadButtonMap;
   onFinish: (score: ScoreState, loopCount: number) => void;
   onBack: () => void;
   debugMode: boolean;
@@ -34,7 +35,7 @@ function gradeFromDelta(absDelta: number, justFrame: boolean = false): HitGrade 
   return null;
 }
 
-export const GameScreen: React.FC<GameScreenProps> = ({ chart, audioUrl, keyMap, inputDevice, onFinish, onBack, debugMode }) => {
+export const GameScreen: React.FC<GameScreenProps> = ({ chart, audioUrl, keyMap, inputDevice, gamepadMap, onFinish, onBack, debugMode }) => {
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [looping, setLooping] = useState(false);
   const [volume, setVolume] = useState(0.5);
@@ -75,7 +76,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, audioUrl, keyMap,
     });
     jfGroups.current = groups;
   }, [chart]);
-  const input = useInput(keyMap, inputDevice);
+  const input = useInput(keyMap, inputDevice, gamepadMap);
 
   const game = GameRegistry.getGame(chart.game);
 
