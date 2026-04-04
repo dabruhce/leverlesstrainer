@@ -21,6 +21,22 @@ registerAllGames();
 // Import all chart YAML files as raw strings
 const chartModules = import.meta.glob('/assets/charts/*.yaml', { eager: true, query: '?raw', import: 'default' });
 
+// Import all audio files as resolved URLs
+const audioModules = import.meta.glob('/assets/audio/*.{mp3,ogg,wav,m4a}', { eager: true, import: 'default' }) as Record<string, string>;
+
+// Map chart audioFile values (e.g. "audio/kbd-track.mp3") to resolved URLs
+function resolveAudioUrl(audioFile: string): string | null {
+  // Try matching against the glob results
+  const key = `/assets/${audioFile}`;
+  if (audioModules[key]) return audioModules[key];
+  // Try all keys for a filename match
+  const filename = audioFile.split('/').pop();
+  for (const [k, url] of Object.entries(audioModules)) {
+    if (k.endsWith(`/${filename}`)) return url;
+  }
+  return null;
+}
+
 function loadAllCharts(): BeatMap[] {
   const charts: BeatMap[] = [];
   for (const [path, raw] of Object.entries(chartModules)) {
@@ -239,6 +255,7 @@ const App: React.FC = () => {
         <GameScreen
           key={activeChart.id + '-' + gameKey}
           chart={activeChart}
+          audioUrl={resolveAudioUrl(activeChart.audioFile)}
           keyMap={activeKeyMap}
           inputDevice={inputDevice}
           onFinish={handleFinish}

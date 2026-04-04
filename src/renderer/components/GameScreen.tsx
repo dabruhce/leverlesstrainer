@@ -15,6 +15,7 @@ const SCROLL_SPEED = 0.3;
 
 interface GameScreenProps {
   chart: BeatMap;
+  audioUrl: string | null;
   keyMap: KeyMap;
   inputDevice: InputDevice;
   onFinish: (score: ScoreState, loopCount: number) => void;
@@ -33,9 +34,10 @@ function gradeFromDelta(absDelta: number, justFrame: boolean = false): HitGrade 
   return null;
 }
 
-export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevice, onFinish, onBack, debugMode }) => {
+export const GameScreen: React.FC<GameScreenProps> = ({ chart, audioUrl, keyMap, inputDevice, onFinish, onBack, debugMode }) => {
   const [playState, setPlayState] = useState<PlayState>('idle');
   const [looping, setLooping] = useState(false);
+  const [volume, setVolume] = useState(0.5);
   const [currentTime, setCurrentTime] = useState(0);
   const [score, setScore] = useState<ScoreState>(createInitialScoreState());
   const [resolvedNotes, setResolvedNotes] = useState<Map<number, HitGrade>>(new Map());
@@ -126,16 +128,23 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
     tickCountRef.current = 0;
   }, []);
 
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+
   const startAudio = useCallback(() => {
     const audio = audioRef.current;
     audio.init().then(() => {
-      return audio.loadAudio(`./assets/${chart.audioFile}`);
+      if (audioUrl) {
+        return audio.loadAudio(audioUrl);
+      }
+      throw new Error('No audio URL');
     }).then(() => {
+      audio.setVolume(volumeRef.current);
       audio.play();
     }).catch(() => {
-      audio.play(0);
+      audio.play(0); // timer-only mode
     });
-  }, [chart.audioFile]);
+  }, [audioUrl]);
 
   const handlePlay = useCallback(() => {
     resetRun();
@@ -165,6 +174,11 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
       setPlayState('paused');
     }
   }, [playState]);
+
+  const handleVolumeChange = useCallback((v: number) => {
+    setVolume(v);
+    audioRef.current.setVolume(v);
+  }, []);
 
   const handleStop = useCallback(() => {
     audioRef.current.stop();
@@ -340,7 +354,10 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
           setJustFrameFlash(null);
           // Restart audio, then keep the loop going
           const a = audioRef.current;
-          a.init().then(() => a.loadAudio(`./assets/${chart.audioFile}`)).then(() => a.play()).catch(() => a.play(0));
+          a.init().then(() => {
+            if (audioUrl) return a.loadAudio(audioUrl);
+            throw new Error('No audio');
+          }).then(() => { a.setVolume(volumeRef.current); a.play(); }).catch(() => a.play(0));
           // Keep ticking while audio restarts
         } else {
           running = false;
@@ -403,10 +420,31 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
         <button onClick={handleStop} style={topBtnStyle} title="Back to menu (Esc)">
           &#x2190; Back
         </button>
-        <span style={{ fontFamily: 'monospace', fontSize: 13, color: '#667' }}>
-          {chart.title} &middot; {chart.fps} FPS
-        </span>
+        <div style={{ fontFamily: 'monospace', textAlign: 'center' }}>
+          <span style={{ fontSize: 13, color: '#667' }}>
+            {chart.title} &middot; {chart.fps} FPS
+          </span>
+          <div style={{ fontSize: 10, color: '#444', marginTop: 2 }}>
+            {audioUrl ? chart.audioFile : 'No audio'}
+          </div>
+        </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {/* Volume */}
+          {audioUrl && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginRight: 4 }}>
+              <span style={{ fontSize: 10, color: '#555' }}>Vol</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={volume}
+                onChange={e => handleVolumeChange(parseFloat(e.target.value))}
+                style={{ width: 60, accentColor: '#4466cc' }}
+                title={`Volume: ${Math.round(volume * 100)}%`}
+              />
+            </div>
+          )}
           {/* Loop toggle */}
           <button
             onClick={() => setLooping(l => !l)}

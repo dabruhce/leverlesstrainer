@@ -1,6 +1,7 @@
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private sourceNode: AudioBufferSourceNode | null = null;
+  private gainNode: GainNode | null = null;
   private audioBuffer: AudioBuffer | null = null;
   private startTimestamp: number = 0; // performance.now() when audio started
   private _isPlaying: boolean = false;
@@ -9,11 +10,14 @@ export class AudioEngine {
 
   async init(): Promise<void> {
     this.ctx = new AudioContext();
+    this.gainNode = this.ctx.createGain();
+    this.gainNode.connect(this.ctx.destination);
   }
 
   async loadAudio(url: string): Promise<void> {
     if (!this.ctx) await this.init();
     const response = await fetch(url);
+    if (!response.ok) throw new Error(`Failed to load audio: ${response.status}`);
     const arrayBuffer = await response.arrayBuffer();
     this.audioBuffer = await this.ctx!.decodeAudioData(arrayBuffer);
   }
@@ -26,13 +30,13 @@ export class AudioEngine {
     this._isPaused = false;
 
     // If we have audio, play it
-    if (this.ctx && this.audioBuffer) {
+    if (this.ctx && this.audioBuffer && this.gainNode) {
       if (this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
       this.sourceNode = this.ctx.createBufferSource();
       this.sourceNode.buffer = this.audioBuffer;
-      this.sourceNode.connect(this.ctx.destination);
+      this.sourceNode.connect(this.gainNode);
       this.sourceNode.start(0, offset / 1000);
     }
     // Otherwise we run in timer-only mode — clock still ticks via performance.now()
@@ -59,6 +63,12 @@ export class AudioEngine {
     this.pauseOffset = 0;
   }
 
+  setVolume(value: number): void {
+    if (this.gainNode) {
+      this.gainNode.gain.value = Math.max(0, Math.min(1, value));
+    }
+  }
+
   /** Returns current playback position in milliseconds from song start */
   currentTime(): number {
     if (this._isPaused) return this.pauseOffset;
@@ -83,5 +93,6 @@ export class AudioEngine {
     this.stop();
     this.ctx?.close();
     this.ctx = null;
+    this.gainNode = null;
   }
 }
