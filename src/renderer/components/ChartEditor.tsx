@@ -31,6 +31,17 @@ export const ChartEditor: React.FC<ChartEditorProps> = ({ chart: initialChart, o
   const [yamlText, setYamlText] = useState('');
   const [yamlError, setYamlError] = useState('');
 
+  // Audio state
+  const [audioFileName, setAudioFileName] = useState<string | null>(
+    initialChart?.audioFile && initialChart.audioFile !== 'audio/silence.mp3'
+      ? initialChart.audioFile.split('/').pop() ?? null
+      : null
+  );
+  const audioBlobUrlRef = useRef<string | null>(null);
+  const audioFileRef = useRef<HTMLInputElement>(null);
+  const audioEngineRef = useRef<{ ctx: AudioContext; source: AudioBufferSourceNode | null } | null>(null);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+
   // Record mode state
   const [recording, setRecording] = useState(false);
   const [recordTime, setRecordTime] = useState(0);
@@ -73,6 +84,42 @@ export const ChartEditor: React.FC<ChartEditorProps> = ({ chart: initialChart, o
     }));
     setSelectedNoteIdx(null);
   }, []);
+
+  // Audio
+  const handleLoadAudio = useCallback((file: File) => {
+    if (audioBlobUrlRef.current) URL.revokeObjectURL(audioBlobUrlRef.current);
+    const url = URL.createObjectURL(file);
+    audioBlobUrlRef.current = url;
+    setAudioFileName(file.name);
+    updateField('audioFile', `audio/${file.name}`);
+  }, []);
+
+  const handlePlayAudio = useCallback(async () => {
+    const url = audioBlobUrlRef.current ?? (chartData.audioFile !== 'audio/silence.mp3' ? `./assets/${chartData.audioFile}` : null);
+    if (!url) return;
+
+    // Stop if already playing
+    if (audioEngineRef.current?.source) {
+      try { audioEngineRef.current.source.stop(); } catch {}
+      audioEngineRef.current.source = null;
+      setAudioPlaying(false);
+      return;
+    }
+
+    try {
+      const ctx = audioEngineRef.current?.ctx ?? new AudioContext();
+      const resp = await fetch(url);
+      const buf = await resp.arrayBuffer();
+      const audioBuf = await ctx.decodeAudioData(buf);
+      const source = ctx.createBufferSource();
+      source.buffer = audioBuf;
+      source.connect(ctx.destination);
+      source.onended = () => { setAudioPlaying(false); audioEngineRef.current!.source = null; };
+      source.start();
+      audioEngineRef.current = { ctx, source };
+      setAudioPlaying(true);
+    } catch { /* audio failed */ }
+  }, [chartData.audioFile]);
 
   // Record mode
   const startRecording = useCallback(() => {
@@ -178,6 +225,28 @@ export const ChartEditor: React.FC<ChartEditorProps> = ({ chart: initialChart, o
         </Field>
         <Field label="ID">
           <input value={chartData.id} onChange={e => updateField('id', e.target.value)} style={{ ...inputStyle, width: 160 }} />
+        </Field>
+        <Field label="Audio">
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button onClick={() => audioFileRef.current?.click()} style={{ ...inputStyle, cursor: 'pointer', padding: '4px 10px' }}>
+              Choose
+            </button>
+            <span style={{ fontSize: 11, color: '#666', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {audioFileName ?? 'None'}
+            </span>
+            {(audioBlobUrlRef.current || (chartData.audioFile && chartData.audioFile !== 'audio/silence.mp3')) && (
+              <button onClick={handlePlayAudio} style={{ ...inputStyle, cursor: 'pointer', padding: '4px 8px', fontSize: 11 }}>
+                {audioPlaying ? '\u23F9' : '\u25B6'}
+              </button>
+            )}
+            <input
+              ref={audioFileRef}
+              type="file"
+              accept="audio/*"
+              style={{ display: 'none' }}
+              onChange={e => { const f = e.target.files?.[0]; if (f) handleLoadAudio(f); }}
+            />
+          </div>
         </Field>
         <div style={{ fontSize: 12, color: '#555' }}>{chartData.notes.length} notes</div>
       </div>
