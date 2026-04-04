@@ -33,6 +33,24 @@ const GRADE_BG: Record<HitGrade, string> = {
   Miss: '#333',
 };
 
+// Lane colors cycle — vibrant, distinct per lane
+const LANE_COLORS = [
+  { base: '#00ccff', dim: '#004466', glow: 'rgba(0,204,255,' },    // cyan
+  { base: '#ff44cc', dim: '#550033', glow: 'rgba(255,68,204,' },   // magenta
+  { base: '#00ff66', dim: '#003322', glow: 'rgba(0,255,102,' },    // green
+  { base: '#ffaa00', dim: '#443300', glow: 'rgba(255,170,0,' },    // amber
+  { base: '#6644ff', dim: '#1a0055', glow: 'rgba(102,68,255,' },   // purple
+  { base: '#ff3366', dim: '#440011', glow: 'rgba(255,51,102,' },   // red-pink
+  { base: '#44ffcc', dim: '#004433', glow: 'rgba(68,255,204,' },   // teal
+  { base: '#ffcc00', dim: '#443300', glow: 'rgba(255,204,0,' },    // yellow
+  { base: '#ff6644', dim: '#441a00', glow: 'rgba(255,102,68,' },   // orange
+  { base: '#44aaff', dim: '#001a44', glow: 'rgba(68,170,255,' },   // sky blue
+];
+
+function getLaneColor(laneIdx: number) {
+  return LANE_COLORS[laneIdx % LANE_COLORS.length];
+}
+
 export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
   notes, currentTime, scrollSpeed, fps, resolvedNotes, hitFlash, laneLabels, activeLanes,
 }) => {
@@ -50,20 +68,39 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
     const laneAreaLeft = PADDING;
     const laneAreaRight = PADDING + laneCount * LANE_WIDTH;
 
-    // Clear
-    ctx.fillStyle = '#0a0a1a';
+    // Background
+    ctx.fillStyle = '#06060f';
     ctx.fillRect(0, 0, canvasWidth, CANVAS_HEIGHT);
 
-    // Lane lines
-    ctx.strokeStyle = '#1a1a2e';
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= laneCount; i++) {
-      const x = PADDING + i * LANE_WIDTH;
+    // Lane column backgrounds with subtle color
+    for (let i = 0; i < laneCount; i++) {
+      const lx = PADDING + i * LANE_WIDTH;
+      const col = getLaneColor(i);
+      const active = activeLanes.has(i);
+
+      // Column fill — subtle tint
+      const colGrad = ctx.createLinearGradient(lx, 0, lx, CANVAS_HEIGHT - 24);
+      colGrad.addColorStop(0, active ? col.glow + '0.12)' : col.glow + '0.03)');
+      colGrad.addColorStop(0.5, active ? col.glow + '0.08)' : col.glow + '0.02)');
+      colGrad.addColorStop(1, active ? col.glow + '0.20)' : col.glow + '0.04)');
+      ctx.fillStyle = colGrad;
+      ctx.fillRect(lx, 0, LANE_WIDTH, CANVAS_HEIGHT - 24);
+
+      // Lane borders
+      ctx.strokeStyle = active ? col.glow + '0.4)' : col.glow + '0.12)';
+      ctx.lineWidth = active ? 2 : 1;
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, CANVAS_HEIGHT);
+      ctx.moveTo(lx, 0);
+      ctx.lineTo(lx, CANVAS_HEIGHT - 24);
       ctx.stroke();
     }
+    // Right edge
+    ctx.strokeStyle = getLaneColor(laneCount - 1).glow + '0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(laneAreaRight, 0);
+    ctx.lineTo(laneAreaRight, CANVAS_HEIGHT - 24);
+    ctx.stroke();
 
     // Frame tick marks
     const frameDuration = 1000 / fps;
@@ -81,8 +118,8 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       const isMajor = f % 10 === 0;
       const isMid = f % 5 === 0;
 
-      ctx.strokeStyle = isMajor ? '#2a2a4e' : isMid ? '#1a1a3a' : '#131325';
-      ctx.lineWidth = isMajor ? 1.5 : 0.5;
+      ctx.strokeStyle = isMajor ? 'rgba(255,255,255,0.08)' : isMid ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.015)';
+      ctx.lineWidth = isMajor ? 1 : 0.5;
       ctx.beginPath();
       ctx.moveTo(laneAreaLeft, y);
       ctx.lineTo(laneAreaRight, y);
@@ -97,46 +134,54 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       }
     }
 
-    // Active lane highlights
+    // Active lane glow at hit zone
     for (const laneIdx of activeLanes) {
       if (laneIdx < 0 || laneIdx >= laneCount) continue;
       const lx = PADDING + laneIdx * LANE_WIDTH;
-      const grad = ctx.createLinearGradient(lx, HIT_ZONE_Y - 80, lx, HIT_ZONE_Y + 20);
-      grad.addColorStop(0, 'rgba(0,255,136,0)');
-      grad.addColorStop(0.7, 'rgba(0,255,136,0.08)');
-      grad.addColorStop(1, 'rgba(0,255,136,0.18)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(lx, 0, LANE_WIDTH, CANVAS_HEIGHT - 24);
-      ctx.fillStyle = 'rgba(0,255,136,0.25)';
-      ctx.fillRect(lx, HIT_ZONE_Y - 4, LANE_WIDTH, 8);
+      const col = getLaneColor(laneIdx);
+
+      // Glow pulse at hit zone
+      const glowGrad = ctx.createRadialGradient(
+        lx + LANE_WIDTH / 2, HIT_ZONE_Y, 2,
+        lx + LANE_WIDTH / 2, HIT_ZONE_Y, LANE_WIDTH,
+      );
+      glowGrad.addColorStop(0, col.glow + '0.4)');
+      glowGrad.addColorStop(1, col.glow + '0)');
+      ctx.fillStyle = glowGrad;
+      ctx.fillRect(lx, HIT_ZONE_Y - LANE_WIDTH, LANE_WIDTH, LANE_WIDTH * 2);
     }
 
     // Separator between directions and buttons
     if (laneCount >= 8) {
-      ctx.strokeStyle = '#2a2a4e';
+      ctx.strokeStyle = 'rgba(255,255,255,0.15)';
       ctx.lineWidth = 2;
       const sepX = PADDING + 4 * LANE_WIDTH;
       ctx.beginPath();
       ctx.moveTo(sepX, 0);
-      ctx.lineTo(sepX, CANVAS_HEIGHT);
+      ctx.lineTo(sepX, CANVAS_HEIGHT - 24);
       ctx.stroke();
     }
 
-    // Hit zone
+    // Hit zone line
     const flashAge = hitFlash ? currentTime - hitFlash.time : 999;
     if (hitFlash && flashAge < 200) {
       const alpha = 1 - flashAge / 200;
       ctx.fillStyle = GRADE_COLORS[hitFlash.grade] + Math.round(alpha * 60).toString(16).padStart(2, '0');
       ctx.fillRect(PADDING, HIT_ZONE_Y - 25, laneCount * LANE_WIDTH, 50);
     }
+
+    // Glowing hit zone line
+    ctx.shadowColor = '#4488ff';
+    ctx.shadowBlur = 8;
     ctx.strokeStyle = '#4488ff';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(PADDING, HIT_ZONE_Y);
     ctx.lineTo(PADDING + laneCount * LANE_WIDTH, HIT_ZONE_Y);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    // Collect labels for simultaneous notes (group labels)
+    // Collect labels for simultaneous notes
     const labelsByY = new Map<number, { label: string; x: number }>();
 
     // Notes
@@ -144,45 +189,54 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       const grade = resolvedNotes.get(idx);
       const yStart = HIT_ZONE_Y - (note.time - currentTime) * scrollSpeed;
       const yEnd = HIT_ZONE_Y - (note.endTime - currentTime) * scrollSpeed;
-      // yEnd is above yStart (earlier time = higher on screen)
       const yTop = Math.min(yStart, yEnd);
       const yBot = Math.max(yStart, yEnd);
 
       if (yBot < -60 || yTop > CANVAS_HEIGHT + 60) return;
       const lane = Math.min(note.lane, laneCount - 1);
+      const col = getLaneColor(lane);
       const x = PADDING + lane * LANE_WIDTH + LANE_WIDTH / 2;
 
-      // Note bar spanning the time range
-      const noteW = LANE_WIDTH - 12;
-      const noteH = Math.max(yBot - yTop, 8); // minimum 8px for single-frame notes
+      const noteW = LANE_WIDTH - 10;
+      const noteH = Math.max(yBot - yTop, 10);
       const nx = x - noteW / 2;
-      const ny = yTop - (noteH === 8 ? 4 : 0); // center thin notes
+      const ny = yTop - (noteH === 10 ? 5 : 0);
 
       const isJF = !!note.justFrame;
 
+      // Note glow
+      if (!grade) {
+        const midTime = (note.time + note.endTime) / 2;
+        const dist = Math.abs(midTime - currentTime);
+        if (dist < 800) {
+          const glowAlpha = (1 - dist / 800) * 0.6;
+          ctx.shadowColor = isJF ? '#ff44aa' : col.base;
+          ctx.shadowBlur = 12 * glowAlpha;
+        }
+      }
+
       ctx.beginPath();
-      ctx.roundRect(nx, ny, noteW, noteH, 4);
+      ctx.roundRect(nx, ny, noteW, noteH, 6);
 
       if (grade) {
         ctx.fillStyle = GRADE_BG[grade];
         ctx.fill();
         ctx.strokeStyle = grade === 'Miss' ? '#555' : GRADE_COLORS[grade];
+        ctx.lineWidth = 2;
       } else if (isJF) {
-        // Just-frame: bright accent
-        const midTime = (note.time + note.endTime) / 2;
-        const urgency = Math.max(0, 1 - Math.abs(midTime - currentTime) / 2000);
-        ctx.fillStyle = `rgba(80, 30, 60, ${0.6 + urgency * 0.4})`;
+        ctx.fillStyle = '#661144';
         ctx.fill();
         ctx.strokeStyle = '#ff44aa';
+        ctx.lineWidth = 3;
       } else {
-        const midTime = (note.time + note.endTime) / 2;
-        const urgency = Math.max(0, 1 - Math.abs(midTime - currentTime) / 2000);
-        ctx.fillStyle = `rgba(30, 40, 80, ${0.6 + urgency * 0.4})`;
+        // Colorful note matching lane
+        ctx.fillStyle = col.dim;
         ctx.fill();
-        ctx.strokeStyle = '#6688cc';
+        ctx.strokeStyle = col.base;
+        ctx.lineWidth = 2;
       }
-      ctx.lineWidth = isJF && !grade ? 3 : 2;
       ctx.stroke();
+      ctx.shadowBlur = 0;
 
       // Just-frame diamond marker
       if (isJF && !grade) {
@@ -197,15 +251,23 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
         ctx.fill();
       }
 
-      // Lane label inside the note (centered vertically)
+      // Lane label inside note
       const labelY = ny + noteH / 2;
-      ctx.fillStyle = grade === 'Miss' ? '#666' : isJF && !grade ? '#ffaadd' : '#fff';
+      if (grade === 'Miss') {
+        ctx.fillStyle = '#666';
+      } else if (isJF && !grade) {
+        ctx.fillStyle = '#ffaadd';
+      } else if (grade) {
+        ctx.fillStyle = '#fff';
+      } else {
+        ctx.fillStyle = '#fff';
+      }
       ctx.font = 'bold 13px monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(laneLabels[lane] ?? '', x, labelY);
 
-      // Track group labels (show on the right side)
+      // Group labels
       if (note.label) {
         const yKey = Math.round(ny + noteH / 2);
         if (!labelsByY.has(yKey)) {
@@ -214,7 +276,7 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       }
     });
 
-    // Draw group labels on the right gutter
+    // Group labels
     ctx.font = '10px monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -223,18 +285,34 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       ctx.fillText(label, x, yKey);
     }
 
-    // Lane labels at bottom
+    // Lane labels at bottom — colored buttons
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
     for (let i = 0; i < laneCount; i++) {
+      const col = getLaneColor(i);
       const active = activeLanes.has(i);
+      const cx = PADDING + i * LANE_WIDTH + LANE_WIDTH / 2;
+      const cy = CANVAS_HEIGHT - 10;
+
+      // Button background
+      const btnW = LANE_WIDTH - 8;
+      const btnH = 20;
+      ctx.beginPath();
+      ctx.roundRect(cx - btnW / 2, cy - btnH / 2, btnW, btnH, 4);
+      ctx.fillStyle = active ? col.base : col.dim;
+      ctx.fill();
       if (active) {
-        ctx.fillStyle = '#00ff88';
-      } else {
-        const isDirection = i < 4 && laneCount >= 8;
-        ctx.fillStyle = isDirection ? '#88aaff' : '#cc88ff';
+        ctx.shadowColor = col.base;
+        ctx.shadowBlur = 10;
       }
-      ctx.fillText(laneLabels[i], PADDING + i * LANE_WIDTH + LANE_WIDTH / 2, CANVAS_HEIGHT - 10);
+      ctx.strokeStyle = active ? col.base : col.glow + '0.4)';
+      ctx.lineWidth = active ? 2 : 1;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Label text
+      ctx.fillStyle = active ? '#000' : col.base;
+      ctx.fillText(laneLabels[i], cx, cy + 1);
     }
   }, [notes, currentTime, scrollSpeed, fps, resolvedNotes, hitFlash, laneLabels, laneCount, canvasWidth, activeLanes]);
 
@@ -243,7 +321,7 @@ export const BeatMapRenderer: React.FC<BeatMapRendererProps> = ({
       ref={canvasRef}
       width={canvasWidth}
       height={CANVAS_HEIGHT}
-      style={{ border: '1px solid #222', borderRadius: 8 }}
+      style={{ borderRadius: 8 }}
     />
   );
 };
