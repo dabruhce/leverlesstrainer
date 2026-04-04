@@ -27,7 +27,6 @@ const SF_BUTTON_LABELS: Record<string, string> = {
 
 const DEVICE_OPTIONS: { id: InputDevice; label: string; desc: string }[] = [
   { id: 'keyboard', label: 'Keyboard', desc: 'Standard keyboard layout (arrow keys + letter keys).' },
-  { id: 'leverless', label: 'Leverless (KB)', desc: 'Leverless/hitbox layout via keyboard (WASD-style directions + buttons).' },
   { id: 'controller', label: 'Controller / Leverless (USB)', desc: 'Gamepad or USB leverless controller. Press a button on the device to connect.' },
 ];
 

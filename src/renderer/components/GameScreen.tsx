@@ -193,10 +193,32 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, audioUrl, keyMap,
         if (playState === 'idle' || playState === 'finished' || playState === 'countdown') handleStop();
         else handlePlayPause();
       }
+      if (e.key === 'Enter' && playState === 'idle') {
+        handlePlay();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [playState, handlePlayPause, handleStop]);
+  }, [playState, handlePlay, handlePlayPause, handleStop]);
+
+  // Gamepad start button (button 9 = Start on most controllers)
+  useEffect(() => {
+    if (playState !== 'idle') return;
+    let rafId: number;
+    const poll = () => {
+      const gamepads = navigator.getGamepads?.() ?? [];
+      for (const gp of gamepads) {
+        if (!gp) continue;
+        if (gp.buttons[9]?.pressed) {
+          handlePlay();
+          return;
+        }
+      }
+      rafId = requestAnimationFrame(poll);
+    };
+    rafId = requestAnimationFrame(poll);
+    return () => cancelAnimationFrame(rafId);
+  }, [playState, handlePlay]);
 
   const resolveNote = useCallback((idx: number, grade: HitGrade, signedDelta: number, time: number) => {
     resolvedRef.current.add(idx);
