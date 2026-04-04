@@ -311,14 +311,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
         resolveNote(bestIdx, grade, bestSignedDelta, time);
       }
 
-      // Auto-resolve notes where the input is already held when the window arrives
-      chart.notes.forEach((note, idx) => {
-        if (resolvedRef.current.has(idx)) return;
-        if (songTime >= note.time && songTime <= note.endTime && lanes.has(note.lane)) {
-          resolveNote(idx, 'Perfect', 0, time);
-        }
-      });
-
       // Check for missed notes
       chart.notes.forEach((note, idx) => {
         if (resolvedRef.current.has(idx)) return;
