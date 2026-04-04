@@ -6,6 +6,7 @@ export interface InputHistoryEntry {
   direction: string;   // numpad notation: 1-9 or arrow glyph
   buttons: string[];   // e.g. ['2'] or ['LP','HP']
   timestamp: number;
+  bufferedInput?: string;  // e.g. "1+2" — what the game actually reads when buttons were held
 }
 
 interface InputHistoryProps {
@@ -98,6 +99,14 @@ export const InputHistory: React.FC<InputHistoryProps> = ({ entries }) => {
               {entry.buttons.length > 0 && (
                 <span style={{ color: '#cc88ff', fontSize: 11 }}>
                   +{entry.buttons.join('+')}
+                </span>
+              )}
+              {entry.bufferedInput && (
+                <span style={{
+                  color: '#ff6644', fontSize: 9, fontWeight: 'bold',
+                  marginLeft: 2,
+                }} title={`Game reads: ${entry.bufferedInput}`}>
+                  [{entry.bufferedInput}]
                 </span>
               )}
             </div>

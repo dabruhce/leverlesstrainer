@@ -8,6 +8,7 @@ import { HUD } from './HUD';
 import { Countdown } from './Countdown';
 import { DebugOverlay } from './DebugOverlay';
 import { InputHistory, InputHistoryEntry, getDirectionNumpad } from './InputHistory';
+import { detectButtonBuffer } from '@shared/parsers/detectButtonBuffer';
 
 const MISS_WINDOW = GRADE_WINDOWS.Sloppy;
 const SCROLL_SPEED = 0.3;
@@ -237,16 +238,17 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
       setCurrentTime(time);
 
       const state = input.getState();
+      const prevState = prevStateRef.current;
       const lanes = new Set<number>();
       const justPressed: number[] = [];
 
       game.laneInputMap.forEach((field, laneIdx) => {
         if (state[field]) lanes.add(laneIdx);
-        if (state[field] && prevStateRef.current && !prevStateRef.current[field]) {
+        if (state[field] && prevState && !prevState[field]) {
           justPressed.push(laneIdx);
         }
       });
-      if (!prevStateRef.current) {
+      if (!prevState) {
         game.laneInputMap.forEach((field, laneIdx) => {
           if (state[field]) justPressed.push(laneIdx);
         });
@@ -261,11 +263,18 @@ export const GameScreen: React.FC<GameScreenProps> = ({ chart, keyMap, inputDevi
         for (const laneIdx of justPressed) {
           if (laneIdx >= 4) buttons.push(game.laneLabels[laneIdx]);
         }
+
+        // Detect button buffering (held buttons combining with new presses)
+        const bufferResult = chart.game === 'tekken'
+          ? detectButtonBuffer(prevState, state)
+          : null;
+
         const entry: InputHistoryEntry = {
           id: historyIdRef.current++,
           direction: dir,
           buttons,
           timestamp: time,
+          bufferedInput: bufferResult?.effectiveNotation,
         };
         setInputHistory(prev => [...prev.slice(-40), entry]);
       }
