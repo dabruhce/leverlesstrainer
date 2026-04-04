@@ -11,12 +11,13 @@ interface ChartSelectScreenProps {
   onDeleteChart: (chartId: string) => void;
   onImportCharts: (charts: BeatMap[]) => void;
   onNewChart: () => void;
+  onNewRecording: () => void;
   onOpenSettings: () => void;
   onOpenStats: () => void;
 }
 
 export const ChartSelectScreen: React.FC<ChartSelectScreenProps> = ({
-  charts, customChartIds, onSelectChart, onEditChart, onDeleteChart, onImportCharts, onNewChart, onOpenSettings, onOpenStats,
+  charts, customChartIds, onSelectChart, onEditChart, onDeleteChart, onImportCharts, onNewChart, onNewRecording, onOpenSettings, onOpenStats,
 }) => {
   const [showImport, setShowImport] = useState(false);
   const allGameIds = GameRegistry.getRegisteredIds();
@@ -39,6 +40,7 @@ export const ChartSelectScreen: React.FC<ChartSelectScreenProps> = ({
         <h1 style={{ fontSize: 24, color: '#aac' }}>Leverless Controller Trainer</h1>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={onNewChart} style={headerBtn}>+ New</button>
+          <button onClick={onNewRecording} style={{ ...headerBtn, color: '#ff6644' }}>Record</button>
           <button onClick={() => setShowImport(true)} style={headerBtn}>Import</button>
           <button onClick={onOpenStats} style={headerBtn}>Stats</button>
           <button onClick={onOpenSettings} style={headerBtn}>Settings</button>

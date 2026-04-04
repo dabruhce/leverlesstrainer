@@ -8,6 +8,7 @@ import { GameScreen } from './components/GameScreen';
 import { ResultsScreen } from './components/ResultsScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 import { ChartEditor } from './components/ChartEditor';
+import { ChartRecorder } from './components/ChartRecorder';
 import { StatsScreen } from './components/StatsScreen';
 import { TitleBar } from './components/TitleBar';
 import { SessionStore, computeAccuracy, getLetterGrade } from '@shared/SessionStore';
@@ -145,6 +146,10 @@ const App: React.FC = () => {
     setScreen('chart-editor');
   }, []);
 
+  const handleNewRecording = useCallback(() => {
+    setScreen('chart-recorder');
+  }, []);
+
   const handleEditChart = useCallback((chart: BeatMap) => {
     const isCustom = customCharts.some(c => c.id === chart.id);
     if (isCustom) {
@@ -221,6 +226,7 @@ const App: React.FC = () => {
           onDeleteChart={handleDeleteChart}
           onImportCharts={handleImportCharts}
           onNewChart={handleNewChart}
+          onNewRecording={handleNewRecording}
           onOpenSettings={() => setScreen('settings')}
           onOpenStats={() => setScreen('stats')}
         />
@@ -281,6 +287,18 @@ const App: React.FC = () => {
     case 'stats':
       content = (
         <StatsScreen onBack={() => setScreen('chart-select')} />
+      );
+      break;
+
+    case 'chart-recorder':
+      content = (
+        <ChartRecorder
+          keyMaps={keyMaps}
+          leverlessMaps={leverlessMaps}
+          inputDevice={inputDevice}
+          onSave={handleSaveChart}
+          onBack={() => setScreen('chart-select')}
+        />
       );
       break;
   }

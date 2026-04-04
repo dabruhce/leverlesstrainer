@@ -149,4 +149,4 @@ export type InputDevice = 'keyboard' | 'leverless' | 'controller';
 
 // ── App state ──
 
-export type AppScreen = 'chart-select' | 'playing' | 'results' | 'settings' | 'chart-editor' | 'stats';
+export type AppScreen = 'chart-select' | 'playing' | 'results' | 'settings' | 'chart-editor' | 'stats' | 'chart-recorder';
