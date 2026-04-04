@@ -2,7 +2,7 @@ id: sf-shoryuken-training
 title: "Shoryuken Training (DP+HP)"
 game: sf
 fps: 60
-audioFile: audio/silence.mp3
+audioFile: audio/third-strike.mp3
 notes:
   - { time: 3000, endTime: 3067, lane: 3, label: "DP+HP 1" }
   - { time: 3033, endTime: 3100, lane: 1 }
